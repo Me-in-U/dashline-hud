@@ -45,6 +45,24 @@ class CanSignalDecoderTest(unittest.TestCase):
 
         self.assertEqual({"vehicle": {"speed_kmh": 42, "gear_actual": "D"}, "warnings": {"abs": True}}, target)
 
+    def test_masked_gear_signal_ignores_counter_and_checks_frame_format(self) -> None:
+        signal = {
+            "confirmed": True, "frame_id": "0x316", "extended": False, "name": "vehicle.gear_range",
+            "start_byte": 1, "start_bit": 0, "bit_length": 8, "bit_mask": 0x85,
+            "value_map": {"0": "P", "4": "R", "128": "N", "132": "D"},
+        }
+        for byte in (0x84, 0xFE):
+            self.assertEqual(
+                {"vehicle": {"gear_range": "D"}},
+                decode_can_signals(0x316, bytes([0, byte]), [signal], extended=False),
+            )
+        self.assertEqual(
+            {"vehicle": {"gear_range": "--"}},
+            decode_can_signals(0x316, bytes([0, 0x85]), [signal], extended=False),
+        )
+        self.assertEqual({}, decode_can_signals(0x316, bytes([0, 0x84]), [signal], extended=True))
+        self.assertEqual({}, decode_can_signals(0x316, bytes([0]), [signal], extended=False))
+
 
 if __name__ == "__main__":
     unittest.main()

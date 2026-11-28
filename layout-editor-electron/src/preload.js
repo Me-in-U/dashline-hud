@@ -17,6 +17,13 @@ contextBridge.exposeInMainWorld("hudEditor", {
   listComPorts: () => ipcRenderer.invoke("vehicle:list-com-ports"),
   startVehicleLive: (payload) => ipcRenderer.invoke("vehicle:start-live", payload),
   stopVehicleLive: () => ipcRenderer.invoke("vehicle:stop-live"),
+  startCanLog: () => ipcRenderer.invoke("vehicle:start-can-log"),
+  markCanLog: (gear, timestampMs) => ipcRenderer.invoke("vehicle:mark-can-log", gear, timestampMs),
+  stopCanLog: () => ipcRenderer.invoke("vehicle:stop-can-log"),
+  canLogPath: () => ipcRenderer.invoke("vehicle:can-log-path"),
+  openCanLog: () => ipcRenderer.invoke("vehicle:open-can-log"),
+  compareCanLog: (markerIndex, windowMs) => ipcRenderer.invoke("vehicle:compare-can-log", markerIndex, windowMs),
+  replayGearCandidate: (candidateIndex) => ipcRenderer.invoke("vehicle:replay-gear-candidate", candidateIndex),
   onVehicleLiveEvent: (handler) => {
     const listener = (_event, payload) => handler(payload);
     ipcRenderer.on("vehicle-live:event", listener);

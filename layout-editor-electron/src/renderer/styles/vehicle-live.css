@@ -74,6 +74,7 @@
 .connection-grid,
 .connection-card,
 .profile-editor,
+.can-log-controls,
 .sample-row,
 .analysis-metrics,
 .obd-debug,
@@ -84,6 +85,88 @@
   border-radius: 8px;
   background: #101822;
   padding: 10px;
+}
+
+.can-log-controls .button-row {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.can-log-controls [role="status"] {
+  overflow-wrap: anywhere;
+}
+
+.can-log-review:not([hidden]) {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.can-log-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.can-log-gear-candidates {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.can-log-filters label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.can-log-filters select {
+  max-width: 100%;
+}
+
+.can-log-results {
+  max-height: 240px;
+  overflow: auto;
+}
+
+.can-log-results table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.can-log-results th,
+.can-log-results td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.can-log-results thead {
+  position: sticky;
+  top: 0;
+  background: #101822;
+}
+
+.can-log-results [data-change-kind="stable"] td:nth-child(5) {
+  color: #92edb0;
+}
+
+.can-log-results button[aria-pressed="true"],
+.can-log-results [data-check-status="match"] td:last-child {
+  color: #92edb0;
+}
+
+.can-log-results [data-check-status="mismatch"] td:last-child {
+  color: #ff9b8f;
 }
 
 .connection-card {

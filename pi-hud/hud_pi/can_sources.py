@@ -46,7 +46,10 @@ class SocketCanSource(SourceThread):
                         "last_can_id": hex(summary.last_arbitration_id),
                     },
                 }
-                decoded = decode_can_signals(summary.last_arbitration_id, bytes(message.data), self.signal_definitions)
+                decoded = decode_can_signals(
+                    summary.last_arbitration_id, bytes(message.data), self.signal_definitions,
+                    extended=getattr(message, "is_extended_id", None),
+                )
                 merge_nested_update(update, decoded)
                 self.callback("can", update)
         except Exception as exc:

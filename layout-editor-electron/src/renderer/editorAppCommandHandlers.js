@@ -256,6 +256,17 @@
       );
     }
 
+    function applyGearCandidate(signal) {
+      const vehicle = modules.vehicleLiveState.selectedVehicle(state.layout);
+      if (!vehicle) return "";
+      const label = vehicle.label || vehicle.id;
+      const replaces = vehicle.can_signals?.some((item) => item?.name === signal.name);
+      const action = replaces ? "기존 기어 신호를 교체할까요?" : "이 기어 신호를 적용할까요?";
+      if (!refs.windowRef.confirm(`${label} 차량 프로필에 ${action}`)) return "";
+      const saved = modules.vehicleLiveActions.saveCanSignalCommand(state, signal, deps("vehicleLiveActionDeps"));
+      return saved ? label : "";
+    }
+
     function addObdProbeCommand() {
       modules.vehicleLiveActions.addObdProbeCommand(state, dom.obdProbeCommand.value, deps("vehicleLiveActionDeps"));
     }
@@ -407,6 +418,7 @@
       resetDefaultLayout,
       saveLayout,
       saveCanSignal,
+      applyGearCandidate,
       saveObdPidDefinition,
       scanComPorts,
       scanObdComPorts,

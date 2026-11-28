@@ -178,6 +178,14 @@
       normalized.signed = Boolean(signal.signed);
     }
     vehicle.can_signals = Array.isArray(vehicle.can_signals) ? vehicle.can_signals : [];
+    if (signal.bit_mask !== undefined) {
+      normalized.bit_mask = signal.bit_mask;
+      normalized.extended = signal.extended;
+      normalized.value_map = { ...signal.value_map };
+      vehicle.can_signals = vehicle.can_signals.filter((item) => item?.name !== normalized.name);
+      vehicle.can_signals.push(normalized);
+      return true;
+    }
     const index = vehicle.can_signals.findIndex((item) => item.frame_id === normalized.frame_id && item.name === normalized.name);
     if (index >= 0) {
       vehicle.can_signals[index] = { ...vehicle.can_signals[index], ...normalized };

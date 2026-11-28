@@ -206,6 +206,82 @@
               <div class="can-analysis-layout">
                 <div class="can-analysis-main">
                   <p class="panel-help">실시간 CAN 프레임으로 프레임 ID와 Byte/bit 위치를 좁히세요. 실제 차량에서 확인된 신호만 저장하세요.</p>
+                  <section class="can-log-controls" aria-labelledby="canLogTitle">
+                    <div class="section-title"><h3 id="canLogTitle">원본 CAN 로그</h3></div>
+                    <div class="button-row compact-actions">
+                      <button id="startCanLog" class="inline-button primary" type="button">기록 시작</button>
+                      <button id="stopCanLog" class="inline-button" type="button" disabled>기록 종료</button>
+                      <button id="openCanLog" class="inline-button" type="button">JSONL 열기</button>
+                    </div>
+                    <div class="button-row compact-actions" role="group" aria-label="기어 위치 표시">
+                      <span class="panel-help">기어 표시</span>
+                      <button class="inline-button" type="button" data-can-log-gear="P" disabled>P</button>
+                      <button class="inline-button" type="button" data-can-log-gear="R" disabled>R</button>
+                      <button class="inline-button" type="button" data-can-log-gear="N" disabled>N</button>
+                      <button class="inline-button" type="button" data-can-log-gear="D" disabled>D</button>
+                    </div>
+                    <p id="canLogStatus" class="panel-help" role="status">기록 중에 현재 기어를 누르면 프레임과 같은 파일에 누른 시각을 남깁니다.</p>
+                    <p id="canLogOpenStatus" class="panel-help" role="status" hidden></p>
+                    <div id="canLogReview" class="can-log-review" hidden>
+                      <section class="can-log-gear-candidates" aria-labelledby="canLogGearTitle">
+                        <div class="section-title"><h3 id="canLogGearTitle">기어 위치 후보</h3></div>
+                        <p class="panel-help">각 표시 직후 최대 1초 동안, 같은 기어에서 반복되고 기어에 따라 달라지는 비트를 찾습니다. 비트 0은 최하위 비트이며 값은 표의 비트 순서대로 읽습니다.</p>
+                        <p id="canLogGearStatus" class="panel-help" role="status"></p>
+                        <div id="canLogGearResults" class="can-log-results" hidden>
+                          <table aria-labelledby="canLogGearTitle">
+                            <thead><tr><th scope="col">CAN ID</th><th scope="col">바이트</th><th scope="col">비트</th><th scope="col">P</th><th scope="col">R</th><th scope="col">N</th><th scope="col">D</th><th scope="col" title="서로 다른 값의 수 / 반복 기록한 기어 수">값 종류</th></tr></thead>
+                            <tbody id="canLogGearCandidates"></tbody>
+                          </table>
+                        </div>
+                        <div id="canLogReplay" class="can-log-review" hidden>
+                          <div class="section-title"><h3>선택한 후보로 전체 로그 해석</h3></div>
+                          <p id="canLogReplayStatus" class="panel-help" role="status"></p>
+                          <div id="canLogReplayDetails" class="can-log-review" hidden>
+                            <p class="panel-help">표시 시각 이전 1초 안에서 가장 가까운 프레임을 대조합니다. 이 로그에서 찾은 후보이므로 다른 기록에서도 확인이 필요합니다.</p>
+                            <div class="can-log-results">
+                              <table aria-label="기어 표시 대조">
+                                <thead><tr><th scope="col">표시 시각</th><th scope="col">기록</th><th scope="col">해석</th><th scope="col">프레임 차이</th><th scope="col">판정</th></tr></thead>
+                                <tbody id="canLogReplayChecks"></tbody>
+                              </table>
+                            </div>
+                            <div class="section-title"><h3>로그에서 해석된 기어 변화</h3></div>
+                            <div class="can-log-results">
+                              <table aria-label="로그에서 해석된 기어 변화">
+                                <thead><tr><th scope="col">시각</th><th scope="col">해석</th><th scope="col">비트 값</th></tr></thead>
+                                <tbody id="canLogReplayChanges"></tbody>
+                              </table>
+                            </div>
+                            <div class="button-row compact-actions">
+                              <button id="canLogReplayMore" class="inline-button" type="button" hidden>변화 더 보기</button>
+                              <button id="canLogReplaySave" class="inline-button primary" type="button" disabled>차량 프로필에 적용</button>
+                            </div>
+                            <p id="canLogReplaySaveStatus" class="panel-help" role="status"></p>
+                          </div>
+                        </div>
+                      </section>
+                      <div class="can-log-filters">
+                        <label>기어 표시
+                          <select id="canLogMarker"></select>
+                        </label>
+                        <label>비교 범위
+                          <select id="canLogWindow">
+                            <option value="500">전후 0.5초</option>
+                            <option value="1000">전후 1초</option>
+                            <option value="2000" selected>전후 2초</option>
+                            <option value="5000">전후 5초</option>
+                          </select>
+                        </label>
+                      </div>
+                      <p class="panel-help">ID별로 표시 시각에 가장 가까운 전후 프레임을 비교합니다. 바이트 번호는 0부터 시작합니다.</p>
+                      <p id="canLogComparisonStatus" class="panel-help" role="status"></p>
+                      <div id="canLogResults" class="can-log-results" hidden>
+                        <table aria-label="기어 표시 전후 CAN 바이트 변경">
+                          <thead><tr><th scope="col">CAN ID</th><th scope="col">바이트</th><th scope="col">이전</th><th scope="col">이후</th><th scope="col">구간 내 변화</th><th scope="col">표본 전/후</th></tr></thead>
+                          <tbody id="canLogChanges"></tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </section>
                   <div class="analysis-metrics">
                     <div><span>프레임</span><strong id="canFrameCount">0</strong></div>
                     <div><span>마지막 ID</span><strong id="canLastId">--</strong></div>
@@ -406,6 +482,8 @@
     <script src="./editorVehicleLiveState.js"></script>
     <script src="./editorVehicleLiveView.js"></script>
     <script src="./editorVehicleLiveActions.js"></script>
+    <script src="./editorCanRecording.js"></script>
+    <script src="./editorCanLogReview.js"></script>
     <script src="./dragGhost.js"></script>
     <script src="./editorCanvasViewModel.js"></script>
     <script src="./editorViewModel.js"></script>

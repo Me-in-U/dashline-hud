@@ -2,6 +2,8 @@ const { app, BrowserWindow, dialog, ipcMain, session } = require("electron");
 const fs = require("fs/promises");
 const path = require("path");
 const { spawn } = require("child_process");
+const { createCanLogRecorder } = require("./canLogRecorder");
+const { readCanLog, compareCanLog, findGearCandidates, replayGearCandidate } = require("./canLogAnalysis");
 const { pythonExecutable: resolvePythonExecutable } = require("./pythonRuntime");
 const { buildOpenMeteoUrl, chooseBestLocation, normalizeLocation, normalizeWeather } = require("./weather");
 
@@ -24,6 +26,13 @@ function vehicleLiveWorkerScript() {
 }
 
 let mainWindow;
+let selectingCanLog = false;
+let openedCanLog;
+let canLogComparison;
+let canLogReplay;
+const canLog = createCanLogRecorder((error, filePath) => {
+  sendVehicleLiveEvent({ type: "can_log_error", detail: error.message, filePath });
+});
 let vehicleLiveWorker = null;
 let vehicleLiveStdoutBuffer = "";
 
@@ -233,7 +242,9 @@ ipcMain.handle("vehicle:start-live", async (_event, payload) => {
   vehicleLiveWorker = child;
   child.stdout.setEncoding("utf8");
   child.stderr.setEncoding("utf8");
-  child.stdout.on("data", handleVehicleLiveStdout);
+  child.stdout.on("data", (chunk) => {
+    if (vehicleLiveWorker === child) handleVehicleLiveStdout(chunk);
+  });
   child.stderr.on("data", (chunk) => {
     sendVehicleLiveEvent({
       type: "status",
@@ -271,6 +282,76 @@ ipcMain.handle("vehicle:stop-live", async () => {
   return { ok: true };
 });
 
+ipcMain.handle("vehicle:start-can-log", async () => {
+  if (selectingCanLog || canLog.active) throw new Error("CAN 로그가 이미 열려 있습니다.");
+  selectingCanLog = true;
+  try {
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const { canceled, filePath } = await dialog.showSaveDialog(activeWindow(), {
+      title: "원본 CAN 로그 저장",
+      defaultPath: `can-${stamp}.jsonl`,
+      filters: [{ name: "CAN 로그 (JSONL)", extensions: ["jsonl"] }],
+    });
+    if (canceled || !filePath) return null;
+    await canLog.start(filePath);
+    return { filePath };
+  } finally {
+    selectingCanLog = false;
+  }
+});
+
+ipcMain.handle("vehicle:mark-can-log", (_event, gear, timestampMs) => canLog.mark(gear, timestampMs));
+ipcMain.handle("vehicle:stop-can-log", () => canLog.stop());
+ipcMain.handle("vehicle:can-log-path", () => canLog.filePath);
+
+ipcMain.handle("vehicle:open-can-log", async () => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(activeWindow(), {
+    title: "CAN 로그 열기",
+    filters: [{ name: "CAN 로그 (JSONL)", extensions: ["jsonl"] }],
+    properties: ["openFile"],
+  });
+  if (canceled || !filePaths.length) return null;
+  const [filePath] = filePaths;
+  const log = await readCanLog(filePath);
+  const gearAnalysis = await findGearCandidates(filePath, log.markers);
+  canLogComparison?.abort();
+  canLogReplay?.abort();
+  openedCanLog = { filePath, markers: log.markers, candidates: gearAnalysis.candidates };
+  return { fileName: path.basename(filePath), ...log, gearAnalysis };
+});
+
+ipcMain.handle("vehicle:replay-gear-candidate", async (_event, candidateIndex) => {
+  const candidate = Number.isInteger(candidateIndex) ? openedCanLog?.candidates[candidateIndex] : null;
+  if (!candidate) throw new Error("해석할 기어 후보를 선택하세요.");
+  canLogReplay?.abort();
+  const replay = new AbortController();
+  canLogReplay = replay;
+  try {
+    return await replayGearCandidate(openedCanLog.filePath, openedCanLog.markers, candidate, replay.signal);
+  } catch (error) {
+    if (replay.signal.aborted) return null;
+    throw error;
+  } finally {
+    if (canLogReplay === replay) canLogReplay = undefined;
+  }
+});
+
+ipcMain.handle("vehicle:compare-can-log", async (_event, markerIndex, windowMs) => {
+  const marker = Number.isInteger(markerIndex) ? openedCanLog?.markers[markerIndex] : null;
+  if (!marker) throw new Error("비교할 기어 표시를 선택하세요.");
+  canLogComparison?.abort();
+  const comparison = new AbortController();
+  canLogComparison = comparison;
+  try {
+    return await compareCanLog(openedCanLog.filePath, marker.timestampMs, windowMs, comparison.signal);
+  } catch (error) {
+    if (comparison.signal.aborted) return null;
+    throw error;
+  } finally {
+    if (canLogComparison === comparison) canLogComparison = undefined;
+  }
+});
+
 function handleVehicleLiveStdout(chunk) {
   vehicleLiveStdoutBuffer += chunk;
   const lines = vehicleLiveStdoutBuffer.split(/\r?\n/);
@@ -280,7 +361,9 @@ function handleVehicleLiveStdout(chunk) {
       continue;
     }
     try {
-      sendVehicleLiveEvent(JSON.parse(line));
+      const event = JSON.parse(line);
+      if (event.type === "can_frame" && event.record) canLog.frame(event);
+      sendVehicleLiveEvent(event);
     } catch (error) {
       sendVehicleLiveEvent({
         type: "status",
@@ -343,6 +426,14 @@ app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {
     app.quit();
   }
+});
+
+app.on("before-quit", (event) => {
+  if (!canLog.active) return;
+  event.preventDefault();
+  canLog.stop()
+    .catch((error) => console.error("CAN log could not be closed:", error))
+    .finally(() => app.quit());
 });
 
 app.on("activate", () => {

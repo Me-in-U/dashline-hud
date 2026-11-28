@@ -6,12 +6,16 @@ from .can_signal_profiles import is_confirmed_signal
 from .can_signal_values import float_or_default, int_or_none, parse_frame_id
 
 
-def decode_can_signals(frame_id: int, data: bytes, signals: list[dict[str, Any]]) -> dict[str, Any]:
+def decode_can_signals(
+    frame_id: int, data: bytes, signals: list[dict[str, Any]], *, extended: bool | None = None
+) -> dict[str, Any]:
     update: dict[str, Any] = {}
     for signal in signals:
         if not is_confirmed_signal(signal):
             continue
         if parse_frame_id(signal.get("frame_id")) != frame_id:
+            continue
+        if isinstance(signal.get("extended"), bool) and signal["extended"] != extended:
             continue
         decoded = decode_signal_value(data, signal)
         if decoded is None:
@@ -65,6 +69,14 @@ def decode_bit_signal_value(data: bytes, signal: dict[str, Any]) -> Any | None:
         byte_value = data[bit_index // 8]
         bit_value = (byte_value >> (bit_index % 8)) & 0x01
         raw |= bit_value << offset
+    if "bit_mask" in signal:
+        mask = int_or_none(signal["bit_mask"])
+        if mask is None or mask <= 0 or mask >= 1 << bit_length:
+            return None
+        value_map = signal.get("value_map")
+        if isinstance(value_map, dict):
+            return value_map.get(str(raw & mask), "--")
+        raw &= mask
     return map_and_scale_raw_value(raw, signal)
 
 

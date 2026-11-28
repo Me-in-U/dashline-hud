@@ -18,6 +18,7 @@ const handlers = Modules.appHandlers.createAppHandlers({
   refs,
   runtimeFactory: appRuntime,
 });
+window.initializeCanLogReview(handlers.applyGearCandidate);
 
 document.addEventListener("DOMContentLoaded", init);
 

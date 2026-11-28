@@ -732,7 +732,7 @@ class VehicleLiveSession:
             data = bytes(int(part, 16) for part in str(record["data"]).split())
         except (KeyError, TypeError, ValueError):
             return {}
-        return decode_can_signals(frame_id, data, self.signal_definitions)
+        return decode_can_signals(frame_id, data, self.signal_definitions, extended=record.get("extended"))
 
     def _emit_state(self, source: str, update: dict[str, Any]) -> None:
         merge_nested_update(self.merged_state, copy.deepcopy(update))
